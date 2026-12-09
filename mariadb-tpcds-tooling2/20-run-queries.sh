@@ -9,7 +9,7 @@ source mysql-vars.sh
 echo "Running data using $MYSQL $MYSQL_ARGS";
 
 ls queries-for-mysql/*.sql | while read a ; do
-  $MYSQL $MYSQL_ARGS tpcds < $a |  tee benchmark-output-raw.txt
+  $MYSQL $MYSQL_ARGS --raw tpcds < $a |  tee benchmark-output-raw.txt
 done
 
 ($MYSQL $MYSQL_ARGS tpcds | tee mysql-result.txt) << END
