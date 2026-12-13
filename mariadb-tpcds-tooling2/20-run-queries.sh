@@ -8,8 +8,20 @@ fi
 source mysql-vars.sh
 echo "Running data using $MYSQL $MYSQL_ARGS";
 
-ls queries-for-mysql/*.sql | while read a ; do
-  $MYSQL $MYSQL_ARGS --raw tpcds < $a |  tee benchmark-output-raw.txt
+# Collect the output of all streams. LOG_STREAM marks where each one
+# starts (split-analyze-json.pl puts each stream into its own directory).
+rm -f benchmark-output-raw.txt
+FAILED=""
+for a in queries-for-mysql/*.sql ; do
+  stream=`basename $a .sql`
+  echo "LOG_STREAM	stream_${stream#query_}" | tee -a benchmark-output-raw.txt
+  # mysql stops at the first error: the rest of the file does not run
+  $MYSQL $MYSQL_ARGS --raw tpcds < $a 2>&1 |  tee -a benchmark-output-raw.txt
+  status=${PIPESTATUS[0]}
+  if [ $status -ne 0 ] ; then
+    echo "ERROR: $a stopped at an error (mysql exit code $status)" | tee -a benchmark-output-raw.txt
+    FAILED="$FAILED $a"
+  fi
 done
 
 ($MYSQL $MYSQL_ARGS tpcds | tee mysql-result.txt) << END
@@ -20,6 +32,11 @@ from
 group by
   query_stream;
 END
+
+if [ -n "$FAILED" ] ; then
+  echo "ERROR: not all queries ran, these files stopped at an error:$FAILED"
+  exit 1
+fi
 
 
 
