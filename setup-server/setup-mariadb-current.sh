@@ -35,6 +35,7 @@ cd ..
   cd mariadb-$BRANCH/mysql-test
   ./mtr alias
   cp -r var/install.db $DATADIR
+  chmod -R u+w $DATADIR
 )
 
 # Guess a reasonable socket name

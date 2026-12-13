@@ -13,3 +13,23 @@ pgdata
 # logs
 logs
 pglogfile
+
+# MariaDB/MySQL: TPC-DS kit, dataset and queries
+tpc-ds-tool.zip
+v2.8.0rc4
+data-for-mysql
+data-for-mysql.txt
+queries-for-mysql
+queries-for-mysql.txt
+load-mysql.sql
+
+# MariaDB server source, build and data (mariadb-BRANCH, mariadb-BRANCH-data)
+mariadb-*
+!mariadb-tpcds-tooling2
+my-mariadb-*.cnf
+mysql-vars.sh
+
+# Results
+benchmark-output-raw.txt
+mysql-result*.txt
+analyze-outputs*

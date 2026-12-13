@@ -15,6 +15,9 @@
 # Each document is written to <name>.json (name taken from LOG_START line,
 # with its extension replaced by .json).
 #
+# A line "LOG_STREAM <stream>" (written by 20-run-queries.sh before each
+# query stream) sends the documents that follow to <output_dir>/<stream>/.
+#
 # Usage: perl extract_json.pl <source_file> [output_dir]
  
 use strict;
@@ -39,7 +42,23 @@ my $state = 'idle'; # idle -> want_json -> in_json
 my @buf;
 my $count = 0;
  
+my $stream = '';    # current stream (from LOG_STREAM), '' if none
+
 while (my $line = <$in>) {
+    # LOG_STREAM starts a new stream: its entries go to <output_dir>/<stream>
+    if ($line =~ /^LOG_STREAM\s+(\S+)/) {
+        if ($state ne 'idle') {
+            warn "Warning: entry '$name' (line $.) had no complete JSON; skipped\n";
+        }
+        $stream = $1;
+        # The name becomes a directory: no '..', '/' or the like
+        die "Invalid stream name '$stream' (line $.)\n"
+            unless $stream =~ /^[A-Za-z0-9_-]+$/;
+        $state  = 'idle';
+        @buf    = ();
+        next;
+    }
+
     # A new LOG_START always begins a new entry.
     if ($line =~ /^LOG_START\s+(\S+)/) {
         if ($state ne 'idle') {
@@ -89,15 +108,25 @@ sub write_entry {
     $base =~ s/\.[^.]*$//;
     $base = 'unnamed' if $base eq '';
  
+    # Entries of a stream go to its own directory
+    my $dir = $outdir;
+    if ($stream ne '') {
+        $dir = File::Spec->catdir($outdir, $stream);
+        if (!-d $dir) {
+            mkdir $dir or die "Cannot create output dir '$dir': $!\n";
+        }
+    }
+
     # If the same name appears more than once, don't overwrite: add _2, _3...
     my $file = "$base.json";
-    if ($used{$file}++) {
-        my $n = $used{$file};
+    my $key  = File::Spec->catfile($dir, $file);
+    if ($used{$key}++) {
+        my $n = $used{$key};
         $file = "${base}_$n.json";
-        warn "Warning: duplicate name '$base'; writing to '$file'\n";
+        warn "Warning: duplicate name '$base' in '$dir'; writing to '$file'\n";
     }
- 
-    my $path = File::Spec->catfile($outdir, $file);
+
+    my $path = File::Spec->catfile($dir, $file);
     open(my $out, '>', $path) or die "Cannot write '$path': $!\n";
     print $out @$lines;
     close($out) or die "Error closing '$path': $!\n";
